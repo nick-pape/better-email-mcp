@@ -1,0 +1,36 @@
+name: pape-house image
+
+# The pape-house fork's image: on every push to pape-house/forked, build the `http` target and
+# push ghcr.io/nick-pape/better-email-mcp:sha-<7>. ai-pape-house pins it by digest through its
+# Zot GHCR proxy. GitHub-hosted runner (public repo). Upstream's cd.yml is not used by the fork.
+
+on:
+  push:
+    branches: [pape-house/forked]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: docker/setup-buildx-action@4d04d5d9486b7bd6fa91e7baf45bbb4f8b9deedd # v4
+      - uses: docker/login-action@b45d80f862d83dbcd57f89517bcf500b2ab88fb2 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Short SHA
+        id: sha
+        run: echo "short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@bcafcacb16a39f128d818304e6c9c0c18556b85f # v7
+        with:
+          context: .
+          target: http
+          platforms: linux/amd64
+          push: true
+          tags: ghcr.io/nick-pape/better-email-mcp:sha-${{ steps.sha.outputs.short }}
