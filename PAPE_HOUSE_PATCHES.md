@@ -288,6 +288,21 @@ to Promotions (senders) (120 fromAddresses), and every promotion landed
 in the inbox for the day; Postmaster then moved each one by hand. The
 "add the sender, then move" two-step was also easy to half-do.
 
+## Patch 17 — a forwarded message is kept (pape.18)
+
+`cleanBody` (`src/tools/helpers/render.ts`) cuts the quoted earlier thread
+from a body. Its quote pattern (`From: …` then `Date:`/`Sent:`) is also how
+a forwarded message starts, so `read` returned a forward as the sender's
+note and a "cut" line. A forward is now kept whole (the length cap still
+applies). It is a forward when a forward marker (`---------- Forwarded
+message ---------`, `Begin forwarded message:`) comes before any quote
+header, or when the subject starts with `Fwd:`/`FW:` (Outlook forwards
+have no marker line).
+
+Why: on 2026-12-30 Katie forwarded three school emails for the agents to
+track; Postmaster got only her one-line notes, so nothing reached the
+calendar or the to-do list.
+
 ## Rebase recipe
 
 Run quarterly (or when upstream cuts a release worth taking):
