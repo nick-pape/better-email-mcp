@@ -82,12 +82,21 @@ function formatSize(bytes: unknown): string {
 
 const QUOTE_HEADER = /^(On .{10,200}wrote:|-{2,}\s*Original Message\s*-{2,}|_{10,}|From: .+\n(Sent|Date): )/im
 
+/** The line a mail client puts above a forwarded message (Gmail, Apple Mail). */
+const FORWARD_MARKER = /^(-{2,}\s*Forwarded message\s*-{2,}|Begin forwarded message:)\s*$/im
+/** Outlook forwards carry no marker line: only the subject says so. */
+const FORWARD_SUBJECT = /^\s*fwd?\s*:/i
+
 /**
  * Tidy a body for reading: drop `<mailto:...>` / `<http...>` echoes after a
  * link's text, collapse runs of blank lines, cut the quoted earlier thread,
  * and cap the length.
+ *
+ * A forward is kept whole (pape.18): there the "quoted" part is the content.
+ * It is a forward when a forward marker comes before any quote header, or
+ * when `subject` starts with Fwd:/FW:.
  */
-export function cleanBody(text: unknown, max = BODY_MAX_CHARS): string {
+export function cleanBody(text: unknown, max = BODY_MAX_CHARS, subject?: unknown): string {
   if (typeof text !== 'string') return ''
   let body = text
     .replace(/\r\n/g, '\n')
@@ -97,7 +106,11 @@ export function cleanBody(text: unknown, max = BODY_MAX_CHARS): string {
     .trim()
   const notes: string[] = []
   const q = body.search(QUOTE_HEADER)
-  if (q > 0) {
+  const f = body.search(FORWARD_MARKER)
+  const forward = (f >= 0 && (q < 0 || f < q)) || (typeof subject === 'string' && FORWARD_SUBJECT.test(subject))
+  if (forward) {
+    // Keep the forwarded message; only the length cap below applies.
+  } else if (q > 0) {
     const cut = body.length - q
     body = body.slice(0, q).trimEnd()
     notes.push(`[earlier messages in the thread cut, ${cut} characters]`)
@@ -142,7 +155,7 @@ function renderRead(r: Obj): string {
       `Attachments: ${att.map((a) => [a.filename || '(unnamed)', formatSize(a.size)].filter(Boolean).join(' ')).join(', ')}`
     )
   }
-  return `${h.join('\n')}\n\n${cleanBody(r.body_text)}`
+  return `${h.join('\n')}\n\n${cleanBody(r.body_text, BODY_MAX_CHARS, r.subject)}`
 }
 
 function count(n: unknown, noun: string): string {

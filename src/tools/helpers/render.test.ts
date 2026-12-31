@@ -91,6 +91,56 @@ describe('render (pape.10)', () => {
     )
   })
 
+  it('keeps a forwarded message (pape.18)', () => {
+    const gmail =
+      'Taskmaster\n\n---------- Forwarded message ---------\nFrom: Pam <pam@school.edu>\nDate: Tue, Dec 29, 2026 at 4:02 PM\n' +
+      'Subject: Clinical Teaching\nTo: Katie <k@x.edu>\n\nOrientation is Thu Jan 28.'
+    expect(cleanBody(gmail)).toBe(gmail)
+
+    const apple =
+      'See below\n\nBegin forwarded message:\n\n> From: Pam <pam@school.edu>\n> Date: Dec 29\n>\n> Orientation is Thu Jan 28.'
+    expect(cleanBody(apple)).toBe(apple)
+
+    // Outlook: no marker line, only the subject says it is a forward.
+    const outlook =
+      'FYI\n\n________________________________\nFrom: Pam <pam@school.edu>\nSent: Tuesday, December 29, 2026 4:02 PM\n' +
+      'To: Katie\nSubject: Clinical Teaching\n\nOrientation is Thu Jan 28.'
+    expect(cleanBody(outlook, undefined, 'FW: Clinical Teaching')).toBe(outlook)
+    expect(cleanBody(outlook, undefined, 'Fwd: Clinical Teaching')).toBe(outlook)
+    expect(cleanBody(outlook, undefined, 'RE: FW: Clinical Teaching')).toContain('[earlier messages in the thread cut')
+    expect(cleanBody(outlook)).toContain('[earlier messages in the thread cut')
+  })
+
+  it('still cuts a reply thread that quotes a forward further down (pape.18)', () => {
+    const out = cleanBody(
+      'Sounds good.\n\nOn Mon, Nov 9, 2026 at 1:00 PM Nick <n@x.com> wrote:\n> ---------- Forwarded message ---------\n> old'
+    )
+    expect(out.startsWith('Sounds good.\n\n[earlier messages in the thread cut')).toBe(true)
+  })
+
+  it('caps a long forward (pape.18)', () => {
+    const out = cleanBody(
+      `Hi\n\n---------- Forwarded message ---------\nFrom: A <a@b.com>\nDate: Dec 29\n\n${'x'.repeat(100)}`,
+      60
+    )
+    expect(out).toContain('[body cut at 60 of ')
+    expect(out).not.toContain('earlier messages')
+  })
+
+  it('reads a forward through renderResult with its subject (pape.18)', () => {
+    const text = renderResult('messages', {
+      action: 'read',
+      uid: 9,
+      subject: 'FW: Schedule',
+      from: 'k@x.edu',
+      to: 'n@x.com',
+      date: '2026-12-30T16:10:00.000Z',
+      flags: ['\\Seen'],
+      body_text: 'FYI\n\n________________________________\nFrom: Pam <pam@school.edu>\nSent: Tuesday\n\nMonday 8-3.'
+    })
+    expect(text).toContain('Monday 8-3.')
+  })
+
   it('renders actions as one sentence', () => {
     expect(
       renderResult('messages', {
